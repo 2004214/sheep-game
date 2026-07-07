@@ -1,19 +1,51 @@
+// 关卡配置 -难度递增
+const LEVELS = [
+    {
+        name: '第1关',
+        layers: 3,
+        cardsPerLayer: [12, 8, 4],
+        cardTypes: ['🐑', '🌾', '🌻', '🍎']
+    },
+    {
+        name: '第2关',
+        layers: 4,
+        cardsPerLayer: [15, 12, 9, 6],
+        cardTypes: ['🐑', '🌾', '🌻', '🍎', '🍊', '🍋']
+    },
+    {
+        name: '第3关',
+        layers: 5,
+        cardsPerLayer: [18, 15, 12, 9, 6],
+        cardTypes: ['🐑', '🌾', '🌻', '🍎', '🍊', '🍋', '🍇', '🍓']
+    },
+    {
+        name: '第4关',
+        layers: 5,
+        cardsPerLayer: [20, 18, 15, 12, 9],
+        cardTypes: ['🐑', '🌾', '🌻', '🍎', '🍊', '🍋', '🍇', '🍓', '🍒', '🥝']
+    },
+    {
+        name: '第5关',
+        layers: 6,
+        cardsPerLayer: [24, 20, 18, 15, 12, 9],
+        cardTypes: ['🐑', '🌾', '🌻', '🍎', '🍊', '🍋', '🍇', '🍓', '🍒', '🥝', '🍍', '🥭']
+    }
+];
+
 // 游戏配置
 const CONFIG = {
-    CARD_TYPES: ['🐑', '🌾', '🌻', '🍎', '🍊', '🍋', '🍇', '🍓', '🍒', '🥝', '🍍', '🥭'],
     SLOTS_COUNT: 7,
-    LAYERS: 3,
-    CARDS_PER_LAYER: [12, 8, 4],
     CARD_SIZE: 45
 };
 
 // 游戏状态
 let gameState = {
+    currentLevel: 0,
     cards: [],
     slots: [],
     remaining: 0,
     gameOver: false,
-    history: [], // 用于回退功能
+    history: [],
     tools: {
         undo: 3,
         remove: 3,
@@ -22,8 +54,9 @@ let gameState = {
 };
 
 // 初始化游戏
-function initGame() {
+function initGame(level = 0) {
     gameState = {
+        currentLevel: level,
         cards: [],
         slots: [],
         remaining: 0,
@@ -40,22 +73,29 @@ function initGame() {
     renderGame();
     updateRemaining();
     updateTools();
+    updateLevel();
     document.getElementById('message').textContent = '';
 }
 
 // 生成卡片
 function generateCards() {
-    const totalCards = CONFIG.CARDS_PER_LAYER.reduce((a, b) => a + b, 0);
+    const levelConfig = LEVELS[gameState.currentLevel];
+    const totalCards = levelConfig.cardsPerLayer.reduce((a, b) => a + b, 0);
     const cardsPerType = 3;
     const numTypes = Math.ceil(totalCards / cardsPerType);
 
     // 生成卡片数据
     let cardData = [];
     for (let i = 0; i < numTypes; i++) {
-        const type = CONFIG.CARD_TYPES[i % CONFIG.CARD_TYPES.length];
+        const type = levelConfig.cardTypes[i % levelConfig.cardTypes.length];
         for (let j = 0; j < cardsPerType; j++) {
             cardData.push(type);
         }
+    }
+
+    // 如果总数不是3的倍数，移除多余的牌
+    while (cardData.length % 3 !== 0) {
+        cardData.pop();
     }
 
     // 打乱顺序
@@ -67,8 +107,8 @@ function generateCards() {
     const areaWidth = gameArea.offsetWidth - CONFIG.CARD_SIZE;
     const areaHeight = gameArea.offsetHeight - CONFIG.CARD_SIZE;
 
-    for (let layer = 0; layer < CONFIG.LAYERS; layer++) {
-        const cardsInLayer = CONFIG.CARDS_PER_LAYER[layer];
+    for (let layer = 0; layer < levelConfig.layers; layer++) {
+        const cardsInLayer = levelConfig.cardsPerLayer[layer];
 
         for (let i = 0; i < cardsInLayer && cardIndex < cardData.length; i++) {
             const x = Math.random() * areaWidth;
@@ -176,8 +216,8 @@ function onCardClick(card) {
 
     // 检查是否胜利
     if (gameState.remaining === 0) {
-        showMessage('恭喜你赢了！🎉', 'win');
         gameState.gameOver = true;
+        showLevelComplete();
     }
 }
 
@@ -214,9 +254,31 @@ function checkSlotsFull() {
     }
 }
 
+// 显示通关信息
+function showLevelComplete() {
+    const levelConfig = LEVELS[gameState.currentLevel];
+    const nextLevel = gameState.currentLevel + 1;
+
+    if (nextLevel < LEVELS.length) {
+        showMessage(`恭喜通过${levelConfig.name}！🎉`, 'win');
+        // 2秒后自动进入下一关
+        setTimeout(() => {
+            initGame(nextLevel);
+        }, 2000);
+    } else {
+        showMessage('恭喜通关所有关卡！🏆', 'win');
+    }
+}
+
 // 更新剩余数量显示
 function updateRemaining() {
     document.getElementById('remaining').textContent = gameState.remaining;
+}
+
+// 更新关卡显示
+function updateLevel() {
+    const levelConfig = LEVELS[gameState.currentLevel];
+    document.getElementById('level').textContent = levelConfig.name;
 }
 
 // 更新道具显示
@@ -311,7 +373,7 @@ function shuffleCards() {
 }
 
 // 重新开始按钮
-document.getElementById('restart-btn').addEventListener('click', initGame);
+document.getElementById('restart-btn').addEventListener('click', () => initGame(gameState.currentLevel));
 
 // 道具按钮事件
 document.getElementById('undo-btn').addEventListener('click', undoAction);
@@ -319,4 +381,4 @@ document.getElementById('remove-btn').addEventListener('click', removeThreeCards
 document.getElementById('shuffle-btn').addEventListener('click', shuffleCards);
 
 // 启动游戏
-window.addEventListener('load', initGame);
+window.addEventListener('load', () => initGame(0));
