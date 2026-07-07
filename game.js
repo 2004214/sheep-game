@@ -12,7 +12,13 @@ let gameState = {
     cards: [],
     slots: [],
     remaining: 0,
-    gameOver: false
+    gameOver: false,
+    history: [], // 用于回退功能
+    tools: {
+        undo: 3,
+        remove: 3,
+        shuffle: 1
+    }
 };
 
 // 初始化游戏
@@ -21,12 +27,19 @@ function initGame() {
         cards: [],
         slots: [],
         remaining: 0,
-        gameOver: false
+        gameOver: false,
+        history: [],
+        tools: {
+            undo: 3,
+            remove: 3,
+            shuffle: 1
+        }
     };
 
     generateCards();
     renderGame();
     updateRemaining();
+    updateTools();
     document.getElementById('message').textContent = '';
 }
 
@@ -132,6 +145,13 @@ function isCardBlocked(card) {
 function onCardClick(card) {
     if (gameState.gameOver || card.removed) return;
 
+    // 保存历史记录
+    gameState.history.push({
+        type: 'move',
+        cardId: card.id,
+        cardType: card.type
+    });
+
     // 移除卡片
     card.removed = true;
 
@@ -149,6 +169,7 @@ function onCardClick(card) {
     // 更新剩余数量
     gameState.remaining = gameState.cards.filter(c => !c.removed).length;
     updateRemaining();
+    updateTools();
 
     // 重新渲染
     renderGame();
@@ -198,6 +219,17 @@ function updateRemaining() {
     document.getElementById('remaining').textContent = gameState.remaining;
 }
 
+// 更新道具显示
+function updateTools() {
+    document.getElementById('undo-count').textContent = gameState.tools.undo;
+    document.getElementById('remove-count').textContent = gameState.tools.remove;
+    document.getElementById('shuffle-count').textContent = gameState.tools.shuffle;
+
+    document.getElementById('undo-btn').disabled = gameState.tools.undo <= 0 || gameState.gameOver;
+    document.getElementById('remove-btn').disabled = gameState.tools.remove <= 0 || gameState.slots.length === 0 || gameState.gameOver;
+    document.getElementById('shuffle-btn').disabled = gameState.tools.shuffle <= 0 || gameState.gameOver;
+}
+
 // 显示消息
 function showMessage(text, className) {
     const msgEl = document.getElementById('message');
@@ -215,8 +247,76 @@ function shuffleArray(array) {
     return newArray;
 }
 
+// 回退功能
+function undoAction() {
+    if (gameState.tools.undo <= 0 || gameState.history.length === 0 || gameState.gameOver) return;
+
+    const lastAction = gameState.history.pop();
+
+    if (lastAction.type === 'move') {
+        // 从槽位移除最后一张牌
+        const lastSlot = gameState.slots.pop();
+
+        // 将牌放回游戏区域
+        const card = gameState.cards.find(c => c.id === lastAction.cardId);
+        if (card) {
+            card.removed = false;
+        }
+
+        gameState.tools.undo--;
+        gameState.remaining = gameState.cards.filter(c => !c.removed).length;
+        updateRemaining();
+        updateTools();
+        renderGame();
+        showMessage('已回退', '');
+    }
+}
+
+// 移除槽位中3张牌
+function removeThreeCards() {
+    if (gameState.tools.remove <= 0 || gameState.slots.length === 0 || gameState.gameOver) return;
+
+    // 移除槽位中最后3张牌（或更少）
+    const removeCount = Math.min(3, gameState.slots.length);
+    for (let i = 0; i < removeCount; i++) {
+        gameState.slots.pop();
+    }
+
+    gameState.tools.remove--;
+    updateTools();
+    renderGame();
+    showMessage(`已移除${removeCount}张牌`, '');
+}
+
+// 洗牌功能
+function shuffleCards() {
+    if (gameState.tools.shuffle <= 0 || gameState.gameOver) return;
+
+    // 获取所有未移除的卡片
+    const remainingCards = gameState.cards.filter(c => !c.removed);
+
+    // 打乱它们的位置
+    const positions = remainingCards.map(c => ({ x: c.x, y: c.y }));
+    const shuffledPositions = shuffleArray(positions);
+
+    remainingCards.forEach((card, index) => {
+        card.x = shuffledPositions[index].x;
+        card.y = shuffledPositions[index].y;
+    });
+
+    gameState.tools.shuffle--;
+    updateTools();
+    renderGame();
+    showMessage('已洗牌', '');
+}
+
 // 重新开始按钮
 document.getElementById('restart-btn').addEventListener('click', initGame);
+
+// 道具按钮事件
+document.getElementById('undo-btn').addEventListener('click', undoAction);
+document.getElementById('remove-btn').addEventListener('click', removeThreeCards);
+document.getElementById('shuffle-btn').addEventListener('click', shuffleCards);
 
 // 启动游戏
 window.addEventListener('load', initGame);
